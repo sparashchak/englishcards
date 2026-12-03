@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>English Flashcards</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f4ff; min-height: 100vh; }
+
+  /* ===== MENU ===== */
+  #menu-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+  #menu-screen h1 { font-size: 2rem; color: #2c3e7a; margin-bottom: 8px; text-align: center; }
+  #menu-screen p { color: #666; margin-bottom: 30px; font-size: 1rem; }
+  .topic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; width: 100%; max-width: 960px; }
+  .topic-btn { background: white; border: 2px solid #d0d8ff; border-radius: 16px; padding: 16px 12px; cursor: pointer; text-align: center; transition: all .2s; box-shadow: 0 2px 8px rgba(0,0,0,.07); }
+  .topic-btn:hover { border-color: #5b7fff; background: #eef1ff; transform: translateY(-2px); box-shadow: 0 4px 16px rgba(91,127,255,.2); }
+  .topic-btn .icon { font-size: 1.8rem; display: block; margin-bottom: 6px; }
+  .topic-btn .name { font-weight: 700; color: #2c3e7a; font-size: .9rem; }
+  .topic-btn .count { color: #888; font-size: .78rem; margin-top: 3px; }
+  .special-btns { display: flex; gap: 14px; margin-bottom: 24px; flex-wrap: wrap; justify-content: center; width: 100%; max-width: 960px; }
+  .special-btn { flex: 1; min-width: 150px; max-width: 220px; background: linear-gradient(135deg, #5b7fff, #8b5cf6); color: white; border: none; border-radius: 16px; padding: 18px 14px; cursor: pointer; text-align: center; font-size: 1rem; font-weight: 700; transition: all .2s; box-shadow: 0 4px 16px rgba(91,127,255,.35); }
+  .special-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(91,127,255,.5); }
+  .special-btn .icon { font-size: 2rem; display: block; margin-bottom: 6px; }
+
+  /* ===== GAME SCREEN ===== */
+  #game-screen { display: none; flex-direction: column; align-items: center; min-height: 100vh; padding: 16px 12px; }
+  .game-header { width: 100%; max-width: 1100px; display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  .back-btn { background: white; border: 2px solid #d0d8ff; border-radius: 12px; padding: 8px 16px; cursor: pointer; color: #2c3e7a; font-weight: 600; font-size: .9rem; transition: all .2s; }
+  .back-btn:hover { background: #eef1ff; }
+  .game-title { font-size: 1.1rem; font-weight: 700; color: #2c3e7a; flex: 1; }
+  .page-info { font-size: .9rem; color: #888; white-space: nowrap; }
+
+  .progress-bar-wrap { width: 100%; max-width: 1100px; margin-bottom: 14px; }
+  .progress-bar-bg { background: #d0d8ff; border-radius: 10px; height: 10px; overflow: hidden; }
+  .progress-bar-fill { background: linear-gradient(90deg, #5b7fff, #8b5cf6); height: 100%; border-radius: 10px; transition: width .4s; }
+  .progress-text { font-size: .85rem; color: #666; text-align: right; margin-top: 4px; }
+
+  /* ===== 4×4 GRID ===== */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    width: 100%;
+    max-width: 1100px;
+    margin-bottom: 16px;
+  }
+
+  /* Individual flip card */
+  .card-cell {
+    perspective: 800px;
+    height: 190px;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .card-cell-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform .45s cubic-bezier(.4,0,.2,1);
+    border-radius: 16px;
+  }
+  .card-cell-inner.flipped { transform: rotateY(180deg); }
+
+  .cell-face {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 6px;
+    box-shadow: 0 3px 12px rgba(0,0,0,.1);
+    overflow: hidden;
+    user-select: none;
+  }
+  .cell-front { background: white; border: 2px solid #e8ecff; }
+  .cell-back { background: linear-gradient(135deg, #667eea, #764ba2); color: white; transform: rotateY(180deg); }
+
+  .cell-emoji { font-size: 3.2rem; line-height: 1; margin-bottom: 6px; }
+  .cell-word { font-size: 1.1rem; font-weight: 800; color: #2c3e7a; text-align: center; line-height: 1.2; }
+  .cell-ua { font-size: .85rem; color: #999; text-align: center; margin-top: 3px; }
+  .cell-pron { font-size: 1.05rem; font-weight: 700; color: white; text-align: center; line-height: 1.3; }
+  .cell-pron-label { font-size: .78rem; color: rgba(255,255,255,.65); margin-top: 4px; }
+
+  /* Mark buttons on card back */
+  .cell-mark-btns { display: flex; gap: 10px; margin-top: 10px; }
+  .cell-mark-btn {
+    width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer;
+    font-size: 1.3rem; display: flex; align-items: center; justify-content: center;
+    transition: transform .15s, box-shadow .15s;
+    box-shadow: 0 2px 6px rgba(0,0,0,.25);
+  }
+  .cell-mark-btn:hover { transform: scale(1.15); box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+  .cell-mark-btn.correct { background: #22c55e; }
+  .cell-mark-btn.wrong   { background: #ef4444; }
+
+  /* Correct overlay checkmark */
+  .cell-check {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    border-radius: 16px;
+    background: rgba(34, 197, 94, 0.88);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3.5rem;
+    z-index: 10;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .25s;
+  }
+  .card-cell.marked-correct .cell-check { opacity: 1; }
+  .card-cell.marked-correct .cell-front { border-color: #22c55e; }
+  .card-cell.marked-wrong .cell-front { border: 3px solid #ef4444; box-shadow: 0 0 0 2px rgba(239,68,68,.2); }
+  .card-cell.marked-wrong .cell-word { color: #ef4444; }
+  .card-cell.marked-wrong .cell-emoji { filter: grayscale(40%); }
+
+  /* Pagination row */
+  .page-nav { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .page-btn { background: white; border: 2px solid #d0d8ff; border-radius: 12px; padding: 10px 24px; cursor: pointer; font-size: 1rem; color: #2c3e7a; font-weight: 600; transition: all .2s; }
+  .page-btn:hover:not(:disabled) { background: #eef1ff; border-color: #5b7fff; }
+  .page-btn:disabled { opacity: .35; cursor: default; }
+  .page-label { font-size: .95rem; color: #555; font-weight: 600; }
+
+  /* ===== RESULT ===== */
+  #result-screen { display: none; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; text-align: center; }
+  .result-emoji { font-size: 5rem; margin-bottom: 16px; }
+  .result-title { font-size: 2rem; font-weight: 800; color: #2c3e7a; margin-bottom: 8px; }
+  .result-sub { font-size: 1.1rem; color: #666; margin-bottom: 30px; }
+  .result-stats { background: white; border-radius: 20px; padding: 20px 32px; margin-bottom: 24px; box-shadow: 0 4px 20px rgba(0,0,0,.08); }
+  .result-stats .stat { font-size: 1.3rem; margin: 8px 0; }
+  .stat-green { color: #22c55e; font-weight: 700; }
+  .stat-red { color: #ef4444; font-weight: 700; }
+  .retry-btn { background: linear-gradient(135deg, #5b7fff, #8b5cf6); color: white; border: none; border-radius: 16px; padding: 14px 32px; font-size: 1.1rem; font-weight: 700; cursor: pointer; margin: 8px; transition: all .2s; }
+  .retry-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(91,127,255,.4); }
+
+  #fireworks-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 100; display: none; }
+
+  /* ===== NAME INPUT ===== */
+  .name-row { display: flex; align-items: center; gap: 10px; margin-bottom: 24px; width: 100%; max-width: 380px; }
+  .name-input { flex: 1; border: 2px solid #d0d8ff; border-radius: 12px; padding: 10px 16px; font-size: 1rem; color: #2c3e7a; outline: none; transition: border-color .2s; }
+  .name-input:focus { border-color: #5b7fff; }
+  .name-label { font-size: .95rem; color: #666; white-space: nowrap; }
+
+  /* ===== SEARCH ===== */
+  .search-wrap { width: 100%; max-width: 1100px; margin-bottom: 14px; position: relative; }
+  .search-input { width: 100%; border: 2px solid #d0d8ff; border-radius: 12px; padding: 10px 40px 10px 16px; font-size: 1rem; color: #2c3e7a; outline: none; transition: border-color .2s; background: white; }
+  .search-input:focus { border-color: #5b7fff; }
+  .search-clear { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 1.1rem; color: #aaa; display: none; }
+  .search-clear.visible { display: block; }
+  .search-no-results { text-align: center; color: #aaa; font-size: 1rem; padding: 40px 0; width: 100%; max-width: 1100px; }
+
+  @media (max-width: 700px) {
+    .cards-grid { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .card-cell { height: 140px; }
+    .cell-emoji { font-size: 2rem; }
+    .cell-word { font-size: .88rem; }
+    .cell-ua { font-size: .7rem; }
+    .cell-pron { font-size: .85rem; }
+    .cell-check { font-size: 3rem; }
+    .cell-mark-btn { width: 34px; height: 34px; font-size: 1.1rem; }
+  }
+  @media (max-width: 400px) {
+    .cards-grid { gap: 4px; }
+    .card-cell { height: 120px; }
+    .cell-emoji { font-size: 1.5rem; }
+    .cell-word { font-size: .78rem; }
+    .cell-ua { font-size: .62rem; }
+    .cell-pron { font-size: .75rem; }
+    .cell-mark-btn { width: 30px; height: 30px; font-size: 1rem; gap: 6px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="fireworks-canvas"></canvas>
+
+<!-- MENU -->
+<div id="menu-screen">
+  <h1>🎴 English Flashcards</h1>
+  <p>Вибери тему або режим</p>
+  <div class="name-row">
+    <span class="name-label">Твоє ім'я:</span>
+    <input class="name-input" id="student-name" type="text" placeholder="Введи своє ім'я..." maxlength="40">
+  </div>
+  <div class="special-btns">
+    <button class="special-btn" onclick="startMode('all')"><span class="icon">📚</span>Всі слова</button>
+    <button class="special-btn" onclick="startMode('random')"><span class="icon">🎲</span>Рандом</button>
+  </div>
+  <div class="topic-grid" id="topic-grid"></div>
+</div>
+
+<!-- GAME -->
+<div id="game-screen">
+  <div class="game-header">
+    <button class="back-btn" onclick="goMenu()">← Меню</button>
+    <div class="game-title" id="game-title"></div>
+    <div class="page-info" id="page-info"></div>
+  </div>
+  <div class="progress-bar-wrap">
+    <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-fill" style="width:0%"></div></div>
+    <div class="progress-text" id="progress-text"></div>
+  </div>
+  <div class="search-wrap" id="search-wrap" style="display:none">
+    <input class="search-input" id="search-input" type="text" placeholder="🔍 Пошук українською або англійською..." oninput="onSearch()">
+    <button class="search-clear" id="search-clear" onclick="clearSearch()">✕</button>
+  </div>
+  <div class="cards-grid" id="cards-grid"></div>
+  <div class="search-no-results" id="search-no-results" style="display:none">Нічого не знайдено 🤷</div>
+  <div class="page-nav">
+    <button class="page-btn" id="btn-prev" onclick="prevPage()">◀ Назад</button>
+    <div class="page-label" id="page-label">Сторінка 1 / 1</div>
+    <button class="page-btn" id="btn-next" onclick="nextPage()">Далі ▶</button>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div id="result-screen">
+  <div class="result-emoji" id="result-emoji">🎉</div>
+  <div class="result-title" id="result-title">Молодець!</div>
+  <div class="result-sub" id="result-sub"></div>
+  <div class="result-stats" id="result-stats"></div>
+  <button class="retry-btn" onclick="retryWrong()" id="btn-retry-wrong" style="display:none">🔁 Повторити неправильні</button>
+  <button class="retry-btn" onclick="retrySame()">🔄 Пройти ще раз</button>
+  <button class="retry-btn" style="background:white;color:#2c3e7a;border:2px solid #d0d8ff;" onclick="goMenu()">🏠 В меню</button>
+</div>
+
+<script>
+const TOPICS = [
+  {
+    id: 'body', name: 'Тіло', icon: '🧍',
+    cards: [
+      { en: 'body', ua: 'тіло', pron: 'БАДІ', emoji: '🧍' },
+      { en: 'head', ua: 'голова', pron: 'ХЕД', emoji: '🧠' },
+      { en: 'hair', ua: 'волосся', pron: 'ХЕЙ(Р)', emoji: '💇' },
+      { en: 'face', ua: 'обличчя', pron: 'ФЕЙС', emoji: '😊' },
+      { en: 'forehead', ua: 'чоло', pron: 'ФОРХЕД', emoji: '' },
+      { en: 'eye', ua: 'очі', pron: 'АЙ', emoji: '👁️' },
+      { en: 'eyebrows', ua: 'брови', pron: 'АЙБРОУЗ', emoji: '🤨' },
+      { en: 'eyelashes', ua: 'вії', pron: 'АЙЛЕШІЗ', emoji: '' },
+      { en: 'ear', ua: 'вухо', pron: 'ІЙ(Р)', emoji: '👂' },
+      { en: 'nose', ua: 'ніс', pron: 'НОУЗ', emoji: '👃' },
+      { en: 'nostrils', ua: 'ніздрі', pron: 'НОСТР ЛЗ', emoji: '' },
+      { en: 'mouth', ua: 'рот', pron: 'МАУС', emoji: '👄' },
+      { en: 'lips', ua: 'губи', pron: 'ЛІПС', emoji: '👄' },
+      { en: 'tongue', ua: 'язик', pron: 'ТАН', emoji: '👅' },
+      { en: 'teeth', ua: 'зуби', pron: 'ТІС', emoji: '🦷' },
+      { en: 'cheek', ua: 'щока', pron: 'ЧІК', emoji: '😊' },
+      { en: 'cheekbones', ua: 'вилиці', pron: 'ЧІКБОУНЗ', emoji: '' },
+      { en: 'chin', ua: 'підборіддя', pron: 'ЧИН', emoji: '' },
+      { en: 'freckles', ua: 'веснянки', pron: 'ФРЕКЛС', emoji: '' },
+      { en: 'mole', ua: 'родимка', pron: 'МОЛ', emoji: '' },
+      { en: 'beard', ua: 'борода', pron: 'БІАРД', emoji: '🧔' },
+      { en: 'mustache', ua: 'вуса', pron: 'МИСТАШ', emoji: '🥸' },
+      { en: 'red hair', ua: 'руде волосся', pron: 'РЕД ХЕЙ(Р)', emoji: '👩‍🦰' },
+      { en: 'neck', ua: 'шия', pron: 'НЕК', emoji: '🦒' },
+      { en: 'shoulder', ua: 'плече', pron: 'ШОУЛДЕР', emoji: '' },
+      { en: 'arm', ua: 'рука', pron: 'АРМ', emoji: '💪' },
+      { en: 'elbow', ua: 'лікоть', pron: 'ЕЛБОУ', emoji: '' },
+      { en: 'wrist', ua: "зап'ясток", pron: 'РІСТ', emoji: '' },
+      { en: 'hand', ua: 'кисть руки', pron: 'ХЕНД', emoji: '✋' },
+      { en: 'fingers', ua: 'пальці', pron: 'ФІНГЕРЗ', emoji: '🤙' },
+      { en: 'thumb', ua: 'великий палець', pron: 'САМ', emoji: '👍' },
+      { en: 'nails', ua: 'нігті', pron: 'НЕЙЛЗ', emoji: '💅' },
+      { en: 'chest', ua: 'груди', pron: 'ЧЕСТ', emoji: '' },
+      { en: 'back', ua: 'спина', pron: 'БЕК', emoji: '' },
+      { en: 'stomach', ua: 'живіт', pron: 'СТАМЕК', emoji: '' },
+      { en: 'heart', ua: 'серце', pron: 'ХАРТ', emoji: '❤️' },
+      { en: 'brain', ua: 'мозок', pron: 'БРЕЙН', emoji: '🧠' },
+      { en: 'muscles', ua: "м'язи", pron: 'МАСЛЗ', emoji: '💪' },
+      { en: 'bones', ua: 'кістки', pron: 'БОУНЗ', emoji: '🦴' },
+      { en: 'leg', ua: 'нога', pron: 'ЛЕГ', emoji: '🦵' },
+      { en: 'knee', ua: 'коліно', pron: 'НІ', emoji: '' },
+      { en: 'foot', ua: 'ступня', pron: 'ФУТ', emoji: '🦶' },
+      { en: 'heel', ua: "п'ята", pron: 'ХІЛ', emoji: '' },
+      { en: 'toe', ua: 'палець на нозі', pron: 'ТОУ', emoji: '🦶' },
+      { en: 'ankle', ua: 'щиколотка', pron: 'ЄНКЛ', emoji: '' },
+      { en: 'scar', ua: 'шрам', pron: 'СКАР', emoji: '' },
+      { en: 'tattoo', ua: 'татуювання', pron: 'ТАТУ', emoji: '' },
+    ]
+  },
+  {
+    id: 'feelings', name: 'Почуття', icon: '😄',
+    cards: [
+      { en: 'happy', ua: 'щасливий', pron: 'ХЕПІ', emoji: '😄' },
+      { en: 'sad', ua: 'сумний', pron: 'СЕД', emoji: '😢' },
+      { en: 'hungry', ua: 'голодний', pron: 'ХАНГРІ', emoji: '😋' },
+      { en: 'thirsty', ua: 'спраглий', pron: 'СЕРСТІ', emoji: '🥤' },
+    ]
+  },
+  {
+    id: 'family', name: 'Родина', icon: '👨‍👩‍👧‍👦',
+    cards: [
+      { en: 'mum', ua: 'мама', pron: 'МАМ', emoji: '👩' },
+      { en: 'dad', ua: 'тато', pron: 'ДЕД', emoji: '👨' },
+      { en: 'brother', ua: 'брат', pron: 'БРАЗЕР', emoji: '👦' },
+      { en: 'sister', ua: 'сестра', pron: 'СІСТЕР', emoji: '👧' },
+      { en: 'grandmother', ua: 'бабуся', pron: 'ГРЕНДМАЗЕР', emoji: '👵' },
+      { en: 'grandfather', ua: 'дідусь', pron: 'ГРЕНДФАЗЕР', emoji: '👴' },
+    ]
+  },
+  {
+    id: 'people', name: 'Люди', icon: '👩‍⚕️',
+    cards: [
+      { en: 'doctor', ua: 'лікар', pron: 'ДОКТОР', emoji: '👨‍⚕️' },
+      { en: 'nurse', ua: 'медсестра', pron: 'НІРС', emoji: '👩‍⚕️' },
+      { en: 'teacher', ua: 'вчитель', pron: 'ТІЧЕР', emoji: '👩‍🏫' },
+      { en: 'hospital', ua: 'лікарня', pron: 'ХОСПІТАЛ', emoji: '🏥' },
+    ]
+  },
+  {
+    id: 'colors', name: 'Кольори', icon: '🎨',
+    cards: [
+      { en: 'red', ua: 'червоний', pron: 'РЕД', emoji: '🔴' },
+      { en: 'green', ua: 'зелений', pron: 'ГРІН', emoji: '🟢' },
+      { en: 'blue', ua: 'синій', pron: 'БЛУ', emoji: '🔵' },
+      { en: 'yellow', ua: 'жовтий', pron: 'ЄЛОУ', emoji: '🟡' },
+      { en: 'orange', ua: 'помаранчевий', pron: 'ОРЕНДЖ', emoji: '🟠' },
+      { en: 'brown', ua: 'коричневий', pron: 'БРАУН', emoji: '🟤' },
+      { en: 'purple', ua: 'фіолетовий', pron: 'ПЕРПЛ', emoji: '🟣' },
+      { en: 'pink', ua: 'рожевий', pron: 'ПІНК', emoji: '🌸' },
+      { en: 'grey', ua: 'сірий', pron: 'ГРЕЙ', emoji: '🩶' },
+      { en: 'black', ua: 'чорний', pron: 'БЛЕК', emoji: '⬛' },
+      { en: 'white', ua: 'білий', pron: 'ВАЙТ', emoji: '⬜' },
+    ]
+  },
+  {
+    id: 'fruits', name: 'Фрукти', icon: '🍎',
+    cards: [
+      { en: 'apple', ua: 'яблуко', pron: 'ЕПЛ', emoji: '🍎' },
+      { en: 'banana', ua: 'банан', pron: 'БЕНАНА', emoji: '🍌' },
+      { en: 'orange', ua: 'апельсин', pron: 'ОРЕНДЖ', emoji: '🍊' },
+      { en: 'pear', ua: 'груша', pron: 'ПЕЙ(Р)', emoji: '🍐' },
+      { en: 'strawberry', ua: 'полуниця', pron: 'СТРОБЕРІ', emoji: '🍓' },
+      { en: 'grapes', ua: 'виноград', pron: 'ГРЕЙПС', emoji: '🍇' },
+      { en: 'watermelon', ua: 'кавун', pron: 'ВОТЕРМЕЛОН', emoji: '🍉' },
+      { en: 'pineapple', ua: 'ананас', pron: 'ПАЙНЕПЛ', emoji: '🍍' },
+      { en: 'blueberries', ua: 'чорниця', pron: 'БЛУБЕРІЗ', emoji: '🫐' },
+      { en: 'blackberries', ua: 'ожина', pron: 'БЛЕКБЕРІЗ', emoji: '' },
+      { en: 'cherry', ua: 'черешня', pron: 'ЧЕРІ', emoji: '🍒' },
+      { en: 'kiwi', ua: 'ківі', pron: 'КІВІ', emoji: '🥝' },
+      { en: 'plum', ua: 'слива', pron: 'ПЛАМ', emoji: '🟣' },
+      { en: 'avocado', ua: 'авокадо', pron: 'ЕВОКАДО', emoji: '🥑' },
+      { en: 'raspberry', ua: 'малина', pron: 'РАСПБЕРІ', emoji: '🍓' },
+      { en: 'lemon', ua: 'лимон', pron: 'ЛЕМОН', emoji: '🍋' },
+      { en: 'dragon fruit', ua: 'драконів фрукт', pron: 'ДРЕГОН ФРУТ', emoji: '' },
+    ]
+  },
+  {
+    id: 'vegetables', name: 'Овочі', icon: '🥦',
+    cards: [
+      { en: 'carrot', ua: 'морква', pron: 'КЕРОТ', emoji: '🥕' },
+      { en: 'potato', ua: 'картопля', pron: 'ПОТЕЙТО', emoji: '🥔' },
+      { en: 'tomato', ua: 'помідор', pron: 'ТОМЕЙТО', emoji: '🍅' },
+      { en: 'cucumber', ua: 'огірок', pron: "К'ЮКАМБЕР", emoji: '🥒' },
+      { en: 'onion', ua: 'цибуля', pron: 'АНЬОН', emoji: '🧅' },
+      { en: 'garlic', ua: 'часник', pron: 'ГАРЛІК', emoji: '🧄' },
+      { en: 'broccoli', ua: 'броколі', pron: 'БРОКОЛІ', emoji: '🥦' },
+      { en: 'cabbage', ua: 'капуста', pron: 'КЕБІДЖ', emoji: '🥬' },
+      { en: 'corn', ua: 'кукурудза', pron: 'КОРН', emoji: '🌽' },
+      { en: 'pumpkin', ua: 'гарбуз', pron: 'ПАМПКІН', emoji: '🎃' },
+      { en: 'peas', ua: 'горошок', pron: 'ПІЗ', emoji: '🫛' },
+      { en: 'pepper', ua: 'перець', pron: 'ПЕПЕР', emoji: '🌶️' },
+      { en: 'spinach', ua: 'шпинат', pron: 'СПІНІДЖ', emoji: '🌿' },
+      { en: 'lettuce', ua: 'салат-латук', pron: 'ЛЕТІС', emoji: '🥗' },
+      { en: 'celery', ua: 'селера', pron: 'СЕЛЕРІ', emoji: '🌿' },
+      { en: 'leek', ua: 'цибуля-порей', pron: 'ЛІК', emoji: '🧅' },
+      { en: 'beet', ua: 'буряк', pron: 'БІТ', emoji: '' },
+    ]
+  },
+  {
+    id: 'food', name: 'Їжа', icon: '🍔',
+    cards: [
+      { en: 'hamburger', ua: 'гамбургер', pron: 'ХАМБЕРГЕР', emoji: '🍔' },
+      { en: 'french fries', ua: 'картопля фрі', pron: 'ФРЕНЧ ФРАЙЗ', emoji: '🍟' },
+      { en: 'pizza', ua: 'піца', pron: 'ПІЦА', emoji: '🍕' },
+      { en: 'hotdog', ua: 'хот-дог', pron: 'ХОТДОГ', emoji: '🌭' },
+      { en: 'donut', ua: 'пончик', pron: 'ДОНАТ', emoji: '🍩' },
+      { en: 'taco', ua: 'тако', pron: 'ТАКО', emoji: '🌮' },
+      { en: 'spaghetti', ua: 'спагеті', pron: 'СПЕГЕТІ', emoji: '🍝' },
+      { en: 'sandwich', ua: 'бутерброд', pron: 'СЕНДВІДЖ', emoji: '🥪' },
+      { en: 'cake', ua: 'торт', pron: 'КЕЙК', emoji: '🎂' },
+      { en: 'chicken', ua: 'курка', pron: 'ЧІКЕН', emoji: '🍗' },
+      { en: 'cheese sandwich', ua: 'бутерброд із сиром', pron: 'ЧІЗ СЕНДВІДЖ', emoji: '🥪' },
+      { en: 'sweets', ua: 'цукерки', pron: 'СВІТС', emoji: '🍬' },
+      { en: 'tea', ua: 'чай', pron: 'ТІ', emoji: '🍵' },
+      { en: 'fish and chips', ua: 'риба з чіпсами', pron: 'ФИШ ЕН ЧІПС', emoji: '🐟🍟' },
+      { en: 'milk', ua: 'молоко', pron: 'МІЛК', emoji: '🥛' },
+      { en: 'bread', ua: 'хліб', pron: 'БРЕД', emoji: '🍞' },
+      { en: 'pasta', ua: 'паста', pron: 'ПЕСТА', emoji: '🍝' },
+      { en: 'cupcake', ua: 'кекс', pron: 'КЕПКЕЙК', emoji: '🧁' },
+      { en: 'meat', ua: "м'ясо", pron: 'МІТ', emoji: '🥩' },
+      { en: 'sausage', ua: 'ковбаса', pron: 'СОСЕДЖ', emoji: '🌭' },
+      { en: 'chocolate', ua: 'шоколад', pron: 'ЧОКЛЕТ', emoji: '🍫' },
+    ]
+  },
+  {
+    id: 'school', name: 'Школа', icon: '🏫',
+    cards: [
+      { en: 'school', ua: 'школа', pron: 'СКУЛ', emoji: '🏫' },
+      { en: 'classroom', ua: 'клас', pron: 'КЛАСРУМ', emoji: '🎒' },
+      { en: 'teacher', ua: 'вчитель', pron: 'ТІЧЕР', emoji: '👩‍🏫' },
+      { en: 'pupils', ua: 'учні', pron: "П'ЮПЛЗ", emoji: '👨‍🎓' },
+      { en: 'blackboard', ua: 'дошка', pron: 'БЛЕКБОРД', emoji: '📋' },
+      { en: 'desk', ua: 'парта / стіл', pron: 'ДЕСК', emoji: '' },
+      { en: 'book', ua: 'книга', pron: 'БУК', emoji: '📖' },
+      { en: 'textbook', ua: 'підручник', pron: 'ТЕКСТБУК', emoji: '📚' },
+      { en: 'exercise book', ua: 'зошит', pron: 'ЕКСЕРСАЙЗ БУК', emoji: '📓' },
+      { en: 'notebook', ua: 'зошит / блокнот', pron: 'НОУТБУК', emoji: '📒' },
+      { en: 'pencil case', ua: 'пенал', pron: 'ПЕНСЛ КЕЙС', emoji: '✏️' },
+      { en: 'pen', ua: 'ручка', pron: 'ПЕН', emoji: '🖊️' },
+      { en: 'pencil', ua: 'олівець', pron: 'ПЕНСЛ', emoji: '✏️' },
+      { en: 'rubber', ua: 'гумка', pron: 'РАБЕР', emoji: '' },
+      { en: 'ruler', ua: 'лінійка', pron: 'РУЛЕР', emoji: '📏' },
+      { en: 'paints', ua: 'фарби', pron: 'ПЕЙНТС', emoji: '🎨' },
+      { en: 'brush', ua: 'пензлик', pron: 'БРАШ', emoji: '🖌️' },
+      { en: 'laptop', ua: 'ноутбук', pron: 'ЛЕПТОП', emoji: '💻' },
+      { en: 'map', ua: 'карта', pron: 'МЕП', emoji: '🗺️' },
+      { en: 'globe', ua: 'глобус', pron: 'ГЛОУБ', emoji: '🌍' },
+      { en: 'library', ua: 'бібліотека', pron: 'ЛАЙБРЕЕРІ', emoji: '📚' },
+      { en: 'gym', ua: 'спортзал', pron: 'ДЖИМ', emoji: '🏋️' },
+      { en: 'computer room', ua: "комп'ютерний клас", pron: "КОМП'ЮТЕР РУМ", emoji: '🖥️' },
+      { en: 'science lab', ua: 'лаб. з природознавства', pron: 'САЙЄНС ЛЕБ', emoji: '🔬' },
+      { en: 'canteen', ua: 'їдальня', pron: 'КЕНТІН', emoji: '🍽️' },
+      { en: 'schoolyard', ua: "шкільне подвір'я", pron: "СКУЛ'ЯРД", emoji: '🏃' },
+      { en: 'stage', ua: 'сцена', pron: 'СТЕЙДЖ', emoji: '🎪' },
+      { en: 'drama club', ua: 'театральний гурток', pron: 'ДРАМА КЛАБ', emoji: '🎭' },
+      { en: 'lunchbox', ua: 'ланч-бокс', pron: 'ЛАНЧ БОКС', emoji: '🍱' },
+      { en: 'hopscotch', ua: 'класики (гра)', pron: 'ХОПСКОЧ', emoji: '' },
+    ]
+  },
+  {
+    id: 'shops', name: 'Магазини', icon: '🛍️',
+    cards: [
+      { en: 'shop', ua: 'крамниця', pron: 'ШОП', emoji: '🏪' },
+      { en: 'supermarket', ua: 'супермаркет', pron: 'СУП(Е)РМАРКЕТ', emoji: '🏬' },
+      { en: 'bakery', ua: 'пекарня', pron: 'БЕЙКЕРІ', emoji: '🥐' },
+      { en: 'bookshop', ua: 'книгарня', pron: 'БУКШОП', emoji: '📚' },
+      { en: "butcher's", ua: "м'ясна крамниця", pron: 'БУТЧЕРЗ', emoji: '🥩' },
+      { en: "hairdresser's", ua: 'перукарня', pron: 'ХЕЙРДРЕСЕРЗ', emoji: '✂️' },
+      { en: "florist's", ua: 'квітковий магазин', pron: 'ФЛОРІСТС', emoji: '🌸' },
+      { en: 'toy shop', ua: 'крамниця іграшок', pron: 'ТОЙ ШОП', emoji: '🧸' },
+      { en: 'shoe shop', ua: 'крамниця взуття', pron: 'ШУ ШОП', emoji: '👟' },
+      { en: 'clothes shop', ua: 'крамниця одягу', pron: 'КЛОУЗИС ШОП', emoji: '👗' },
+      { en: 'sweet shop', ua: 'цукеркова крамниця', pron: 'СВІТ ШОП', emoji: '🍬' },
+      { en: 'sports shop', ua: 'спортивна крамниця', pron: 'СПОРТС ШОП', emoji: '🏅' },
+    ]
+  },
+  {
+    id: 'clothes', name: 'Одяг', icon: '👗',
+    cards: [
+      { en: 'dress', ua: 'сукня', pron: 'ДРЕС', emoji: '👗' },
+      { en: 'jumper', ua: 'светр', pron: 'ДЖАМПЕР', emoji: '🧥' },
+      { en: 'trainers', ua: 'кросівки', pron: 'ТРЕЙНЕРЗ', emoji: '👟' },
+      { en: 'shoes', ua: 'туфлі', pron: 'ШУЗ', emoji: '👠' },
+    ]
+  },
+  {
+    id: 'sports', name: 'Спорт та іграшки', icon: '⚽',
+    cards: [
+      { en: 'ball', ua: "м'яч", pron: 'БОЛ', emoji: '⚽' },
+      { en: 'racket', ua: 'ракетка', pron: 'РАКЕТ', emoji: '🏸' },
+      { en: 'doll', ua: 'лялька', pron: 'ДОЛ', emoji: '🧸' },
+      { en: 'jump rope', ua: 'скакалка', pron: 'ДЖАМП РОУП', emoji: '' },
+    ]
+  },
+  {
+    id: 'flowers', name: 'Квіти', icon: '🌸',
+    cards: [
+      { en: 'rose', ua: 'троянда', pron: 'РОУЗ', emoji: '🌹' },
+      { en: 'lily', ua: 'лілія', pron: 'ЛІЛІІ', emoji: '🌸' },
+      { en: 'flowers', ua: 'квіти', pron: 'ФЛАУЕРЗ', emoji: '💐' },
+    ]
+  },
+  {
+    id: 'house_types', name: 'Типи будинків', icon: '🏠',
+    cards: [
+      { en: 'detached house', ua: 'приватний будинок', pron: 'ДІТЕЧД ХАУС', emoji: '🏡' },
+      { en: 'semi-detached house', ua: 'будинок на двох', pron: 'СЕМІ-ДІТЕЧД ХАУС', emoji: '🏘️' },
+      { en: 'block of flats', ua: 'багатоповерхівка', pron: 'БЛОК ОФ ФЛЕТС', emoji: '🏢' },
+      { en: 'flat', ua: 'квартира', pron: 'ФЛЕТ', emoji: '🏠' },
+      { en: 'terraced house', ua: 'таунхаус', pron: 'ТЕРЕСТ ХАУС', emoji: '🏘️' },
+      { en: 'cottage', ua: 'котедж', pron: 'КОТІДЖ', emoji: '🏡' },
+      { en: 'tree house', ua: 'хатинка на дереві', pron: 'ТРІ ХАУС', emoji: '' },
+      { en: 'houseboat', ua: 'будинок-корабель', pron: 'ХАУСБОАТ', emoji: '' },
+    ]
+  },
+  {
+    id: 'house_outside', name: 'Будинок (зовні)', icon: '🏡',
+    cards: [
+      { en: 'fence', ua: 'паркан', pron: 'ФЕНС', emoji: '🚧' },
+      { en: 'gate', ua: 'ворота', pron: 'ГЕЙТ', emoji: '🚪' },
+      { en: 'roof', ua: 'дах', pron: 'РУФ', emoji: '🏠' },
+      { en: 'chimney', ua: 'димар', pron: 'ЧИМНІ', emoji: '🏭' },
+      { en: 'window', ua: 'вікно', pron: 'ВІНДОУ', emoji: '🪟' },
+      { en: 'door', ua: 'двері', pron: 'ДОР', emoji: '🚪' },
+      { en: 'porch', ua: 'ганок', pron: 'ПОРЧ', emoji: '' },
+      { en: 'garden', ua: 'сад', pron: 'ГАРДЕН', emoji: '🌳' },
+      { en: 'garage', ua: 'гараж', pron: 'ГАРІДЖ', emoji: '🚗' },
+      { en: 'playground', ua: 'дитячий майданчик', pron: 'ПЛЕЙГРАУНД', emoji: '🛝' },
+      { en: 'gazebo', ua: 'альтанка', pron: 'ГАЗІБО', emoji: '' },
+      { en: 'pond', ua: 'ставок', pron: 'ПОНД', emoji: '🫧' },
+      { en: 'doghouse', ua: 'будка для собаки', pron: 'ДОГХАУС', emoji: '🐶' },
+      { en: 'wall', ua: 'стіна', pron: 'ВОЛ', emoji: '' },
+      { en: 'floor', ua: 'поверх / підлога', pron: 'ФЛОР', emoji: '' },
+      { en: 'ceiling', ua: 'стеля', pron: 'СІЛІН', emoji: '' },
+      { en: 'stairs', ua: 'сходи', pron: 'СТЕЙРС', emoji: '🪜' },
+      { en: 'basement', ua: 'підвал', pron: 'БЕЙСМЕНТ', emoji: '⬇️' },
+      { en: 'attic', ua: 'горище', pron: 'ЕТТІК', emoji: '⬆️' },
+    ]
+  },
+  {
+    id: 'rooms', name: 'Кімнати', icon: '🛋️',
+    cards: [
+      { en: 'living room', ua: 'вітальня', pron: 'ЛІВІН РУМ', emoji: '🛋️' },
+      { en: 'kitchen', ua: 'кухня', pron: 'КІЧЕН', emoji: '🍳' },
+      { en: 'bedroom', ua: 'спальня', pron: 'БЕДРУМ', emoji: '🛏️' },
+      { en: 'bathroom', ua: 'ванна кімната', pron: 'БАСРУМ', emoji: '🛁' },
+      { en: 'dining room', ua: 'їдальня', pron: 'ДАЙНІН РУМ', emoji: '🍽️' },
+      { en: 'hall', ua: 'коридор', pron: 'ХОЛ', emoji: '' },
+      { en: 'study', ua: 'кабінет', pron: 'СТАДІ', emoji: '' },
+      { en: 'balcony', ua: 'балкон', pron: 'БЕЛКОНІ', emoji: '' },
+      { en: 'closet', ua: 'шафа-комірка', pron: 'КЛОЗЕТ', emoji: '' },
+      { en: 'laundry', ua: 'пральня', pron: 'ЛОНДРІ', emoji: '🫧' },
+      { en: 'toilet', ua: 'туалет', pron: 'ТОЙЛЕТ', emoji: '🚽' },
+    ]
+  },
+  {
+    id: 'furniture', name: 'Меблі', icon: '🛋️',
+    cards: [
+      { en: 'sofa', ua: 'софа', pron: 'СОУФА', emoji: '🛋️' },
+      { en: 'armchair', ua: 'крісло', pron: 'АРМЧЕІР', emoji: '💺' },
+      { en: 'table', ua: 'стіл', pron: 'ТЕЙБЛ', emoji: '' },
+      { en: 'bed', ua: 'ліжко', pron: 'БЕД', emoji: '🛏️' },
+      { en: 'wardrobe', ua: 'шафа', pron: 'ВОРДРОУБ', emoji: '' },
+      { en: 'chest of drawers', ua: 'комод', pron: 'ЧЕСТ ОФ ДРОЕРС', emoji: '🗄️' },
+      { en: 'bedside table', ua: 'тумбочка', pron: 'БЕДСАЙД ТЕЙБЛ', emoji: '' },
+      { en: 'bookcase', ua: 'книжкова шафа', pron: 'БУККЕЙС', emoji: '' },
+      { en: 'shelf', ua: 'полиця', pron: 'ШЕЛФ', emoji: '' },
+      { en: 'mirror', ua: 'дзеркало', pron: 'МІРРОР', emoji: '🪞' },
+      { en: 'cushion', ua: 'диванна подушка', pron: 'КУШИН', emoji: '' },
+      { en: 'rug', ua: 'килим', pron: 'РАГ', emoji: '🟫' },
+      { en: 'mat', ua: 'килимок', pron: 'МЕТ', emoji: '🟫' },
+      { en: 'curtains', ua: 'штори', pron: 'КЕРТЕНЗ', emoji: '' },
+      { en: 'plant', ua: 'рослина', pron: 'ПЛАНТ', emoji: '🌱' },
+      { en: 'vase', ua: 'ваза', pron: 'ВЕЙЗ', emoji: '🏺' },
+      { en: 'poster', ua: 'плакат', pron: 'ПОУСТЕР', emoji: '🖼️' },
+      { en: 'picture', ua: 'малюнок', pron: 'ПІКТЧЕР', emoji: '🖼️' },
+      { en: 'clock', ua: 'годинник', pron: 'КЛОК', emoji: '🕰️' },
+      { en: 'fireplace', ua: 'камін', pron: 'ФАЄРПЛЕЙС', emoji: '🔥' },
+      { en: 'clothes stand', ua: 'вішак', pron: 'КЛОУЗИС СТЕНД', emoji: '' },
+      { en: 'toys', ua: 'іграшки', pron: 'ТОЙС', emoji: '🧸' },
+    ]
+  },
+  {
+    id: 'appliances', name: 'Техніка', icon: '📺',
+    cards: [
+      { en: 'television', ua: 'телевізор', pron: 'ТЕЛЕВІЖН', emoji: '📺' },
+      { en: 'radio', ua: 'радіо', pron: 'РЕЙДІО', emoji: '📻' },
+      { en: 'computer', ua: "комп'ютер", pron: "КОМП'ЮТЕР", emoji: '🖥️' },
+      { en: 'fridge', ua: 'холодильник', pron: 'ФРІДЖ', emoji: '' },
+      { en: 'oven', ua: 'духова шафа', pron: 'ОУВЕН', emoji: '' },
+      { en: 'dishwasher', ua: 'посудомийна машина', pron: 'ДИШВОШЕР', emoji: '' },
+      { en: 'kettle', ua: 'чайник', pron: 'КЕТЛ', emoji: '🫖' },
+      { en: 'cooker', ua: 'плита', pron: 'КУКЕР', emoji: '' },
+      { en: 'washbasin', ua: 'умивальник', pron: 'ВОШБЕСИН', emoji: '🚰' },
+      { en: 'bath', ua: 'ванна', pron: 'БЕС', emoji: '🛁' },
+      { en: 'shower', ua: 'душ', pron: 'ШАУЕР', emoji: '🚿' },
+      { en: 'car', ua: 'машина', pron: 'КАР', emoji: '🚗' },
+      { en: 'lawn mower', ua: 'газонокосарка', pron: 'ЛОН МОУЕР', emoji: '✂️' },
+      { en: 'tools', ua: 'інструменти', pron: 'ТУЛЗ', emoji: '🔧' },
+    ]
+  },
+  {
+    id: 'phrases', name: 'Фрази', icon: '💬',
+    cards: [
+      { en: 'I am', ua: 'Я є', pron: 'АЙ ЕМ', emoji: '🙋' },
+      { en: 'I want', ua: 'Я хочу', pron: 'АЙ ВОНТ', emoji: '💭' },
+      { en: 'I like', ua: 'Мені подобається', pron: 'АЙ ЛАЙК', emoji: '👍' },
+      { en: "I don't like", ua: 'Мені не подобається', pron: 'АЙ ДОУНТ ЛАЙК', emoji: '👎' },
+      { en: 'I need', ua: 'Мені потрібно', pron: 'АЙ НІД', emoji: '❗' },
+      { en: "I don't need", ua: 'Мені не потрібно', pron: 'АЙ ДОУНТ НІД', emoji: '🚫' },
+      { en: "I don't want", ua: 'Я не хочу', pron: 'АЙ ДОУНТ ВОНТ', emoji: '🙅' },
+      { en: 'I have got', ua: 'У мене є', pron: 'АЙ ХЕВ ГОТ', emoji: '🤲' },
+      { en: "I haven't got", ua: 'У мене немає', pron: 'АЙ ХЕВЕНТ ГОТ', emoji: '🤷' },
+      { en: "What's your name?", ua: 'Як тебе звати?', pron: 'ВОТС ЙОР НЕЙМ', emoji: '❓' },
+      { en: 'My name is...', ua: 'Мене звати...', pron: 'МАЙ НЕЙМ ІЗ', emoji: '👤' },
+      { en: 'How old are you?', ua: 'Скільки тобі років?', pron: 'ХАУ ОУЛД АР Ю', emoji: '🔢' },
+      { en: 'Where are you from?', ua: 'Звідки ти?', pron: 'ВЕЙ(Р) АР Ю ФРОМ', emoji: '🌍' },
+      { en: 'I am from', ua: 'Я з...', pron: 'АЙ ЕМ ФРОМ', emoji: '📍' },
+      { en: 'Where do you live?', ua: 'Де ти живеш?', pron: 'ВЕЙ(Р) ДУ Ю ЛІВ', emoji: '🏠' },
+      { en: 'I live in', ua: 'Я живу в...', pron: 'АЙ ЛІВ ІН', emoji: '🏠' },
+      { en: "Who's that?", ua: 'Хто це?', pron: 'ХУЗ ДЕТ', emoji: '❓' },
+      { en: 'How do you feel?', ua: 'Як ти себе почуваєш?', pron: 'ХАУ ДУ Ю ФІЛ', emoji: '🤔' },
+    ]
+  },
+];
+
+// ===== STATE =====
+const PAGE_SIZE = 16;
+let currentCards = [];
+let currentPage = 0;
+let marks = {}; // idx → true | false | null
+let flipped = {}; // idx → bool
+let currentTopicName = '';
+let isRandom = false;
+let searchQuery = '';
+let searchCards = null; // null = no search active
+
+// ===== MENU =====
+function buildMenu() {
+  const grid = document.getElementById('topic-grid');
+  grid.innerHTML = '';
+  TOPICS.forEach(t => {
+    const btn = document.createElement('button');
+    btn.className = 'topic-btn';
+    btn.innerHTML = `<span class="icon">${t.icon}</span><div class="name">${t.name}</div><div class="count">${t.cards.length} слів</div>`;
+    btn.onclick = () => startTopic(t.id);
+    grid.appendChild(btn);
+  });
+}
+
+function startTopic(id) {
+  isRandom = false;
+  const topic = TOPICS.find(t => t.id === id);
+  startSession(topic.cards, topic.name);
+}
+
+function startMode(mode) {
+  if (mode === 'all') {
+    isRandom = false;
+    startSession(TOPICS.flatMap(t => t.cards), 'Всі слова 📚');
+  } else {
+    isRandom = true;
+    const all = TOPICS.flatMap(t => t.cards);
+    const shuffled = [...all].sort(() => Math.random() - .5);
+    startSession(shuffled.slice(0, Math.min(20, shuffled.length)), 'Рандом 🎲');
+  }
+}
+
+function startSession(cards, name) {
+  currentCards = [...cards];
+  currentTopicName = name;
+  currentPage = 0;
+  marks = {};
+  flipped = {};
+  currentCards.forEach((_, i) => { marks[i] = null; flipped[i] = false; });
+
+  searchQuery = '';
+  searchCards = null;
+  document.getElementById('search-input').value = '';
+  document.getElementById('search-clear').classList.remove('visible');
+  document.getElementById('search-no-results').style.display = 'none';
+  document.getElementById('search-wrap').style.display = isRandom ? 'none' : 'block';
+
+  document.getElementById('menu-screen').style.display = 'none';
+  document.getElementById('result-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'flex';
+  document.getElementById('game-title').textContent = name;
+
+  renderPage();
+  updateProgress();
+}
+
+// ===== SEARCH =====
+function onSearch() {
+  const inp = document.getElementById('search-input');
+  searchQuery = inp.value.trim().toLowerCase();
+  document.getElementById('search-clear').classList.toggle('visible', searchQuery.length > 0);
+  if (searchQuery) {
+    searchCards = currentCards.map((c, i) => i)
+      .filter(i => currentCards[i].en.toLowerCase().includes(searchQuery) ||
+                   currentCards[i].ua.toLowerCase().includes(searchQuery));
+    document.getElementById('page-nav') && (document.querySelector('.page-nav').style.display = 'none');
+    document.querySelector('.page-nav').style.display = 'none';
+  } else {
+    searchCards = null;
+    document.querySelector('.page-nav').style.display = 'flex';
+  }
+  renderPage();
+}
+
+function clearSearch() {
+  document.getElementById('search-input').value = '';
+  onSearch();
+}
+
+// ===== PAGES =====
+function totalPages() {
+  return Math.ceil(currentCards.length / PAGE_SIZE);
+}
+
+function pageCardIndices() {
+  if (searchCards !== null) return searchCards;
+  const start = currentPage * PAGE_SIZE;
+  return currentCards.slice(start, start + PAGE_SIZE).map((_, i) => start + i);
+}
+
+function renderPage() {
+  const grid = document.getElementById('cards-grid');
+  grid.innerHTML = '';
+
+  const noRes = document.getElementById('search-no-results');
+  const indices = pageCardIndices();
+
+  if (searchCards !== null && indices.length === 0) {
+    noRes.style.display = 'block';
+    return;
+  }
+  noRes.style.display = 'none';
+
+  // Show/hide pagination based on search mode
+  document.querySelector('.page-nav').style.display = searchCards !== null ? 'none' : 'flex';
+
+  indices.forEach(idx => {
+    const card = currentCards[idx];
+    const cell = document.createElement('div');
+    cell.className = 'card-cell' +
+      (marks[idx] === true ? ' marked-correct' : marks[idx] === false ? ' marked-wrong' : '');
+    cell.id = `cell-${idx}`;
+
+    cell.innerHTML = `
+      <div class="card-cell-inner${flipped[idx] ? ' flipped' : ''}" id="inner-${idx}">
+        <div class="cell-face cell-front">
+          ${card.emoji ? `<div class="cell-emoji">${card.emoji}</div>` : ''}
+          <div class="cell-word">${card.en}</div>
+          <div class="cell-ua">${card.ua}</div>
+        </div>
+        <div class="cell-face cell-back" id="back-${idx}">
+          <div class="cell-pron">${card.pron || ''}</div>
+          <div class="cell-pron-label">${card.ua}</div>
+          <div class="cell-mark-btns">
+            <button class="cell-mark-btn correct" id="btn-ok-${idx}"  title="Знаю ✅">✅</button>
+            <button class="cell-mark-btn wrong"   id="btn-no-${idx}"  title="Не знаю ❌">❌</button>
+          </div>
+        </div>
+      </div>
+      <div class="cell-check">✓</div>
+    `;
+    grid.appendChild(cell);
+    attachCellEvents(idx); // must be after appendChild so getElementById works
+  });
+
+  // Pagination controls
+  const tp = totalPages();
+  document.getElementById('page-label').textContent = `Сторінка ${currentPage + 1} / ${tp}`;
+  document.getElementById('page-info').textContent = `${currentPage + 1} / ${tp}`;
+  document.getElementById('btn-prev').disabled = currentPage === 0;
+  document.getElementById('btn-next').disabled = currentPage >= tp - 1;
+}
+
+function attachCellEvents(idx) {
+  const cell  = document.getElementById(`cell-${idx}`);
+  const inner = document.getElementById(`inner-${idx}`);
+  const btnOk = document.getElementById(`btn-ok-${idx}`);
+  const btnNo = document.getElementById(`btn-no-${idx}`);
+  if (!cell || !inner || !btnOk || !btnNo) return;
+
+  // Single unified tap handler on the whole cell
+  function onTap(e) {
+    // Check which element was actually touched/clicked
+    const target = e.target;
+
+    if (btnOk.contains(target)) {
+      e.preventDefault();
+      markCard(idx, true);
+      return;
+    }
+    if (btnNo.contains(target)) {
+      e.preventDefault();
+      markCard(idx, false);
+      return;
+    }
+
+    if (marks[idx] === true) return; // locked
+
+    e.preventDefault();
+    if (!flipped[idx]) {
+      flipped[idx] = true;
+      inner.classList.add('flipped');
+    } else {
+      flipped[idx] = false;
+      inner.classList.remove('flipped');
+    }
+  }
+
+  cell.addEventListener('click', onTap);
+}
+
+function handleCellClick(idx) {} // unused
+
+function markCard(idx, correct) {
+  marks[idx] = correct;
+  const cell  = document.getElementById(`cell-${idx}`);
+  const inner = document.getElementById(`inner-${idx}`);
+  if (cell) {
+    cell.classList.remove('marked-correct', 'marked-wrong');
+    cell.classList.add(correct ? 'marked-correct' : 'marked-wrong');
+  }
+  if (!correct && inner) {
+    // flip back to front so user sees the word with red border
+    flipped[idx] = false;
+    inner.classList.remove('flipped');
+  }
+  updateProgress();
+  checkAllMarked();
+}
+
+function checkAllMarked() {
+  const total = currentCards.length;
+  const marked = Object.values(marks).filter(v => v !== null).length;
+  if (marked === total) setTimeout(showResult, 500);
+}
+
+function updateProgress() {
+  const total = currentCards.length;
+  const correct = Object.values(marks).filter(v => v === true).length;
+  const wrong = Object.values(marks).filter(v => v === false).length;
+  const marked = correct + wrong;
+  document.getElementById('progress-fill').style.width = (total ? (marked / total) * 100 : 0) + '%';
+  document.getElementById('progress-text').textContent = `✅ ${correct}  ❌ ${wrong}  ⬜ ${total - marked}`;
+}
+
+function prevPage() {
+  if (currentPage > 0) { currentPage--; renderPage(); }
+}
+
+function nextPage() {
+  if (currentPage < totalPages() - 1) { currentPage++; renderPage(); }
+}
+
+// ===== RESULT =====
+function showResult() {
+  const total = currentCards.length;
+  const correct = Object.values(marks).filter(v => v === true).length;
+  const wrong = Object.values(marks).filter(v => v === false).length;
+  const pct = Math.round((correct / total) * 100);
+
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('result-screen').style.display = 'flex';
+
+  const studentName = (document.getElementById('student-name').value || '').trim();
+  const greeting = studentName ? `${studentName}, ` : '';
+  let emoji = '🎉', title = 'Молодець!', sub = '';
+  if (pct === 100) { emoji = '🏆'; title = `${greeting}Ідеально! 100%!`; sub = 'Всі слова правильно! Ти — чемпіон!'; }
+  else if (pct >= 80) { emoji = '🌟'; title = `${greeting}Чудово!`; sub = `${pct}% правильно! Майже ідеально!`; }
+  else if (pct >= 60) { emoji = '👍'; title = `${greeting}Добре!`; sub = `${pct}% правильно! Продовжуй практикуватись!`; }
+  else { emoji = '💪'; title = `${greeting}Не здавайся!`; sub = `${pct}% правильно. Спробуй ще раз!`; }
+
+  document.getElementById('result-emoji').textContent = emoji;
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-sub').textContent = sub;
+  document.getElementById('result-stats').innerHTML =
+    `<div class="stat">📋 Всього: <strong>${total}</strong> слів</div>
+     <div class="stat">✅ Правильно: <span class="stat-green">${correct}</span></div>
+     <div class="stat">❌ Неправильно: <span class="stat-red">${wrong}</span></div>`;
+
+  const wrongCards = currentCards.filter((_, i) => marks[i] === false);
+  document.getElementById('btn-retry-wrong').style.display = wrongCards.length > 0 ? 'inline-block' : 'none';
+
+  if (pct === 100) launchFireworks();
+}
+
+function retryWrong() {
+  const wrongCards = currentCards.filter((_, i) => marks[i] === false);
+  startSession(wrongCards, '🔁 Повторення: ' + currentTopicName);
+}
+
+function retrySame() { startSession([...currentCards], currentTopicName); }
+
+function goMenu() {
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('result-screen').style.display = 'none';
+  document.getElementById('menu-screen').style.display = 'flex';
+}
+
+// ===== FIREWORKS =====
+function launchFireworks() {
+  const canvas = document.getElementById('fireworks-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.style.display = 'block';
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const particles = [];
+  const colors = ['#ff6b6b','#ffd93d','#6bcb77','#4d96ff','#ff922b','#cc5de8','#ff8787'];
+
+  function createBurst(x, y) {
+    for (let i = 0; i < 60; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 2 + Math.random() * 6;
+      particles.push({ x, y, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed,
+        color: colors[Math.floor(Math.random()*colors.length)], life: 1, size: 3+Math.random()*4 });
+    }
+  }
+
+  let burstCount = 0;
+  const burstInterval = setInterval(() => {
+    createBurst(Math.random()*canvas.width, Math.random()*canvas.height*.7);
+    burstCount++;
+    if (burstCount >= 8) clearInterval(burstInterval);
+  }, 350);
+
+  function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life -= 0.015;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (particles.length > 0 || burstCount < 8) requestAnimationFrame(animate);
+    else canvas.style.display = 'none';
+  }
+  animate();
+}
+
+buildMenu();
+</script>
+</body>
+</html>
