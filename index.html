@@ -90,6 +90,12 @@
 
   /* Mark buttons on card back */
   .cell-mark-btns { display: flex; gap: 10px; margin-top: 10px; }
+  .cell-sound-btn {
+    margin-top: 8px; background: rgba(255,255,255,.22); border: 2px solid rgba(255,255,255,.6);
+    color: white; border-radius: 20px; padding: 4px 14px; font-size: 1.1rem; cursor: pointer;
+    touch-action: manipulation; transition: background .15s;
+  }
+  .cell-sound-btn:hover { background: rgba(255,255,255,.38); }
   .cell-mark-btn {
     width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer;
     font-size: 1.3rem; display: flex; align-items: center; justify-content: center;
@@ -166,7 +172,8 @@
     .cell-pron-label { font-size: 1.05rem; }
     .cell-check { font-size: 4rem; }
     .cell-mark-btn { width: 52px; height: 52px; font-size: 1.6rem; }
-    .cell-mark-btns { gap: 16px; margin-top: 14px; }
+    .cell-mark-btns { gap: 16px; margin-top: 8px; }
+    .cell-sound-btn { font-size: 1.3rem; padding: 2px 20px; margin-top: 6px; }
   }
 </style>
 </head>
@@ -728,6 +735,7 @@ function renderPage() {
         <div class="cell-face cell-back" id="back-${idx}">
           <div class="cell-pron">${card.pron || ''}</div>
           <div class="cell-pron-label">${card.ua}</div>
+          <button class="cell-sound-btn" id="btn-snd-${idx}" title="Прослухати">🔊</button>
           <div class="cell-mark-btns">
             <button class="cell-mark-btn correct" id="btn-ok-${idx}"  title="Знаю ✅">✅</button>
             <button class="cell-mark-btn wrong"   id="btn-no-${idx}"  title="Не знаю ❌">❌</button>
@@ -748,6 +756,19 @@ function renderPage() {
   document.getElementById('btn-next').disabled = currentPage >= tp - 1;
 }
 
+function speakWord(text) {
+  if (!('speechSynthesis' in window)) { alert('Цей браузер не підтримує озвучування'); return; }
+  const clean = text.replace(/\.\.\./g, '').trim();
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(clean);
+  u.lang = 'en-GB';
+  u.rate = 0.8;
+  const voices = window.speechSynthesis.getVoices();
+  const v = voices.find(v => v.lang === 'en-GB') || voices.find(v => v.lang && v.lang.startsWith('en'));
+  if (v) u.voice = v;
+  window.speechSynthesis.speak(u);
+}
+
 function attachCellEvents(idx) {
   const cell  = document.getElementById(`cell-${idx}`);
   const inner = document.getElementById(`inner-${idx}`);
@@ -760,6 +781,7 @@ function attachCellEvents(idx) {
     // Check which element was actually touched/clicked
     const target = e.target;
 
+    if (e.target.closest && e.target.closest(`#btn-snd-${idx}`)) { e.preventDefault(); speakWord(currentCards[idx].en); return; }
     if (btnOk.contains(target)) {
       e.preventDefault();
       markCard(idx, true);
